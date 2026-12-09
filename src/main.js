@@ -32,6 +32,7 @@ import { Renderer } from './engine/renderer.js';
 
 import { HUD } from './ui/hud.js';
 import { MenuSystem } from './ui/menus.js';
+import { SettingsModal } from './ui/settingsModal.js';
 
 import { SoundEngine } from './audio/soundEngine.js';
 import { LevelManager } from './levels/levelManager.js';
@@ -46,11 +47,13 @@ class ZerdaGame {
     this.canvas = document.getElementById('game-canvas');
     this.renderer = new Renderer(this.canvas);
     this.input = new InputManager();
+    this.input.bindCanvas?.(this.canvas);
     this.camera = new Camera(CANVAS_WIDTH, CANVAS_HEIGHT);
     this.particles = new ParticleSystem();
     this.hud = new HUD();
     this.menus = new MenuSystem();
     this.audio = new SoundEngine();
+    this.settingsModal = null;
 
     this.level = new LevelManager();
     this.player = new Player(64, 160, { outfit: OUTFITS.RONIN });
@@ -110,6 +113,7 @@ class ZerdaGame {
     });
 
     this.input.bindTouchButtons();
+    this.settingsModal = new SettingsModal(this);
     this._bindChromeButtons();
 
     this.setState(GAME_STATES.TITLE);
@@ -119,12 +123,16 @@ class ZerdaGame {
   }
 
   _bindChromeButtons() {
+    const btnSettings = document.getElementById('btn-settings');
     const btnOutfit = document.getElementById('btn-outfit');
     const btnCrt = document.getElementById('btn-crt');
     const btnMute = document.getElementById('btn-mute');
     const btnFull = document.getElementById('btn-fullscreen');
 
     const refreshButtons = () => {
+      if (btnSettings) {
+        btnSettings.classList.toggle('active', !!this.settingsModal?.isOpen());
+      }
       if (btnOutfit) {
         btnOutfit.textContent = `OUTFIT: ${this.outfit.toUpperCase()}`;
         btnOutfit.classList.toggle('active', this.outfit === OUTFITS.HOODIE);
@@ -140,6 +148,18 @@ class ZerdaGame {
       }
     };
     this._refreshChrome = refreshButtons;
+
+    if (btnSettings) {
+      btnSettings.addEventListener('click', () => {
+        this.audio.unlock();
+        if (this.settingsModal?.isOpen()) {
+          this.closeSettings();
+        } else {
+          this.openSettings();
+        }
+        btnSettings.blur();
+      });
+    }
 
     if (btnOutfit) {
       btnOutfit.addEventListener('click', () => {
@@ -178,6 +198,16 @@ class ZerdaGame {
     refreshButtons();
   }
 
+  openSettings() {
+    this.settingsModal?.open();
+    this._refreshChrome?.();
+  }
+
+  closeSettings() {
+    this.settingsModal?.close();
+    this._refreshChrome?.();
+  }
+
   toggleOutfit() {
     this.outfit = this.outfit === OUTFITS.RONIN ? OUTFITS.HOODIE : OUTFITS.RONIN;
     if (this.player && typeof this.player.setOutfit === 'function') {
@@ -186,6 +216,7 @@ class ZerdaGame {
       this.player.outfit = this.outfit;
     }
     this._refreshChrome?.();
+    this.settingsModal?.refreshQuickOptions?.();
   }
 
   setState(nextState) {
@@ -376,6 +407,9 @@ class ZerdaGame {
 
   _step(dt) {
     this.time += dt;
+    if (this.settingsModal && this.settingsModal.isOpen()) {
+      return;
+    }
     this.input.update();
 
     if (this.gameState !== GAME_STATES.PLAYING) {

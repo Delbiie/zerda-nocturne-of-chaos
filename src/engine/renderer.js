@@ -1,17 +1,39 @@
 // ============================================================================
-// Renderer — Crisp Pixel Pipeline, Dynamic Gothic Candle Glow & Atmosphere
+// Renderer — Hybrid Crisp Pixel Pipeline (480x270 World -> 1440x810 Display)
+// Keeps all pixel-art sprites, tiles & backgrounds 100% nearest-neighbor sharp
+// while allowing HUD, menus & floating combat text to render at crisp 3x res.
 // ============================================================================
 
-import { CANVAS_WIDTH, CANVAS_HEIGHT, TILE_SIZE, TILES, STAGE_META } from '../constants.js';
+import {
+  CANVAS_WIDTH,
+  CANVAS_HEIGHT,
+  DISPLAY_SCALE,
+  DISPLAY_WIDTH,
+  DISPLAY_HEIGHT,
+  TILE_SIZE,
+  TILES,
+  STAGE_META,
+} from '../constants.js';
 import { drawBackground } from '../art/bgSprites.js';
 
 export class Renderer {
   constructor(canvas) {
     this.canvas = canvas;
-    this.canvas.width = CANVAS_WIDTH;
-    this.canvas.height = CANVAS_HEIGHT;
+    this.scale = DISPLAY_SCALE;
+    this.width = DISPLAY_WIDTH;
+    this.height = DISPLAY_HEIGHT;
+    this.canvas.width = DISPLAY_WIDTH;
+    this.canvas.height = DISPLAY_HEIGHT;
     this.ctx = canvas.getContext('2d', { alpha: false });
     this.ctx.imageSmoothingEnabled = false;
+
+    // Offscreen 480x270 pixel-art world buffer
+    this.worldCanvas = document.createElement('canvas');
+    this.worldCanvas.width = CANVAS_WIDTH;
+    this.worldCanvas.height = CANVAS_HEIGHT;
+    this.worldCtx = this.worldCanvas.getContext('2d', { alpha: false });
+    this.worldCtx.imageSmoothingEnabled = false;
+
     this.crtEnabled = false;
   }
 
@@ -24,14 +46,36 @@ export class Renderer {
   }
 
   clear(color = '#080510') {
+    const wctx = this.worldCtx;
+    wctx.imageSmoothingEnabled = false;
+    wctx.fillStyle = color;
+    wctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+  }
+
+  clearDisplay(color = '#080510') {
     const ctx = this.ctx;
-    ctx.imageSmoothingEnabled = false;
     ctx.fillStyle = color;
-    ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+    ctx.fillRect(0, 0, DISPLAY_WIDTH, DISPLAY_HEIGHT);
+  }
+
+  /**
+   * Blits the crisp 480x270 pixel-art world buffer onto the 1440x810 display
+   * canvas using exact integer nearest-neighbor scaling.
+   */
+  presentWorld() {
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(
+      this.worldCanvas,
+      0, 0, CANVAS_WIDTH, CANVAS_HEIGHT,
+      0, 0, DISPLAY_WIDTH, DISPLAY_HEIGHT
+    );
+    ctx.restore();
   }
 
   renderWorld(world) {
-    const ctx = this.ctx;
+    const wctx = this.worldCtx;
     const { level, camera, player, enemies, bosses, projectiles, pickups, particles, time } = world;
     const stage = level ? level.getCurrentStage() : null;
     const theme = stage ? stage.theme : 'courtyard';
@@ -39,63 +83,71 @@ export class Renderer {
 
     this.clear('#080510');
 
-    // 1. Multi-layer gothic parallax background
+    // 1. Multi-layer gothic parallax background (480x270 crisp pixel art)
     try {
-      drawBackground(ctx, theme, camera.renderX, camera.renderY, CANVAS_WIDTH, CANVAS_HEIGHT, time);
+      drawBackground(wctx, theme, camera.renderX, camera.renderY, CANVAS_WIDTH, CANVAS_HEIGHT, time);
     } catch {
-      ctx.fillStyle = '#12081e';
-      ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+      wctx.fillStyle = '#12081e';
+      wctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
     }
 
     // 2. Level tiles, stairs, candles, checkpoints, breakable walls
     if (level && typeof level.draw === 'function') {
-      level.draw(ctx, camera, time);
+      level.draw(wctx, camera, time);
     }
 
     // 3. Pickups
     if (pickups && typeof pickups.draw === 'function') {
-      pickups.draw(ctx, camera, time);
+      pickups.draw(wctx, camera, time);
     }
 
     // 4. Afterimages (behind player)
     if (particles) {
-      particles.drawAfterimages(ctx, camera);
+      particles.drawAfterimages(wctx, camera);
     }
 
     // 5. Enemies & Bosses
     if (enemies && typeof enemies.draw === 'function') {
-      enemies.draw(ctx, camera, time);
+      enemies.draw(wctx, camera, time);
     }
     if (bosses && typeof bosses.draw === 'function') {
-      bosses.draw(ctx, camera, time);
+      bosses.draw(wctx, camera, time);
     }
 
     // 6. Player (Zerda!)
     if (player && typeof player.draw === 'function') {
-      player.draw(ctx, camera, time);
+      player.draw(wctx, camera, time);
     }
 
     // 7. Projectiles
     if (projectiles && typeof projectiles.draw === 'function') {
-      projectiles.draw(ctx, camera, time);
+      projectiles.draw(wctx, camera, time);
     }
 
-    // 8. Particles, slashes, shockwaves & damage numbers
+    // 8. Pixel particles, slashes & shockwaves (on 480x270 pixel buffer)
     if (particles) {
-      particles.draw(ctx, camera);
+      particles.draw(wctx, camera);
     }
 
     // 9. Atmospheric gothic tint + flickering candle / Chaos glow lighting
-    this._renderLighting(ctx, world, meta);
+    this._renderLighting(wctx, world, meta);
 
     // 10. Camera flash (parry / Chaos Burst / boss phase transition)
     if (camera.flashTimer > 0) {
       const a = (camera.flashTimer / camera.flashDuration) * camera.flashAlpha;
-      ctx.save();
-      ctx.globalAlpha = Math.max(0, Math.min(1, a));
-      ctx.fillStyle = camera.flashColor;
-      ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
-      ctx.restore();
+      wctx.save();
+      wctx.globalAlpha = Math.max(0, Math.min(1, a));
+      wctx.fillStyle = camera.flashColor;
+      wctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+      wctx.restore();
+    }
+
+    // 11. Blit 480x270 world buffer to 1440x810 display canvas with crisp nearest-neighbor
+    this.presentWorld();
+
+    // 12. Floating combat / heal / status text rendered natively at crisp 1440x810!
+    if (particles && typeof particles.drawTexts === 'function') {
+      particles.drawTexts(this.ctx, camera, this.scale);
     }
   }
 

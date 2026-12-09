@@ -977,12 +977,14 @@ export class Player {
       }
     }
 
-    // Subweapon (X / K or Up + Attack)
+    // Subweapon (Subweapon key or classic Up + Attack)
     const subPressed =
       input.wasPressed('subweapon') ||
       (input.isDown('up') && input.wasPressed('attack'));
     if (subPressed) {
-      if (this._tryStartSubweapon(world)) {
+      const moveX = this._getMoveX(input);
+      if (moveX !== 0 && !this.onStairs) this.facing = moveX;
+      if (this._tryStartSubweapon(world, moveX)) {
         this._attackBufferTimer = 0;
         return true;
       }
@@ -991,7 +993,7 @@ export class Player {
     return false;
   }
 
-  _tryStartSubweapon(world) {
+  _tryStartSubweapon(world, moveX = 0) {
     const info = SUBWEAPON_INFO[this.subweapon];
     if (!info) return false;
     if (this.hearts < info.heartCost) {
@@ -1004,7 +1006,14 @@ export class Player {
     this.hearts -= info.heartCost;
     this._subweaponFired = false;
     this._setState(PLAYER_STATES.SUBWEAPON);
-    if (this.onGround) this.vx *= 0.25;
+    if (this.onGround) {
+      if (moveX !== 0) {
+        const maxSpd = this.inWater ? WATER_RUN_SPEED : RUN_SPEED;
+        this.vx = moveX * Math.max(Math.abs(this.vx) * 0.72, maxSpd * 0.55);
+      } else {
+        this.vx *= 0.35;
+      }
+    }
     world?.audio?.playSfx(SFX.SUBWEAPON);
     return true;
   }
@@ -1162,26 +1171,51 @@ export class Player {
     world?.particles?.emitDust?.(this.feetX - this.facing * 6, this.feetY - 2, 7, this.facing);
   }
 
-  _startGroundAttack(which, world) {
+  _startGroundAttack(which, world, moveX = 0) {
     this._attackBufferTimer = 0;
     this._comboQueued = false;
+    if (moveX !== 0 && !this._stairAttackReturn) {
+      this.facing = moveX;
+    }
     this._setState(which);
+
+    const maxSpd = this.inWater ? WATER_RUN_SPEED : RUN_SPEED;
+
     if (which === PLAYER_STATES.ATTACK_1) {
-      this.vx *= 0.25;
+      if (this._stairAttackReturn) {
+        this.vx = 0;
+      } else if (moveX !== 0) {
+        // Fluid run-and-slash momentum when moving + attacking simultaneously
+        this.vx = moveX * Math.max(Math.abs(this.vx) * 0.85, maxSpd * 0.76);
+      } else {
+        this.vx *= 0.42;
+      }
       world?.audio?.playSfx(SFX.SLASH_1);
       world?.particles?.emitSlash(this.feetX + this.facing * 18, this.y + 14, this.facing, {
         color: '#e2e8f0',
         radius: 18,
       });
     } else if (which === PLAYER_STATES.ATTACK_2) {
-      this.vx = this.facing * 52;
+      if (this._stairAttackReturn) {
+        this.vx = 0;
+      } else if (moveX !== 0) {
+        this.vx = moveX * Math.max(Math.abs(this.vx) * 0.82, maxSpd * 0.72);
+      } else {
+        this.vx = this.facing * 48;
+      }
       world?.audio?.playSfx(SFX.SLASH_2);
       world?.particles?.emitSlash(this.feetX + this.facing * 20, this.y + 13, this.facing, {
         color: '#93c5fd',
         radius: 21,
       });
     } else if (which === PLAYER_STATES.ATTACK_3) {
-      this.vx = this.facing * 78;
+      if (this._stairAttackReturn) {
+        this.vx = 0;
+      } else if (moveX !== 0) {
+        this.vx = moveX * Math.max(Math.abs(this.vx) * 0.82, maxSpd * 0.78);
+      } else {
+        this.vx = this.facing * 72;
+      }
       this._angryMoodTimer = 0.55;
       world?.audio?.playSfx(SFX.SLASH_3);
       world?.camera?.shake(3, 0.14);
@@ -1265,12 +1299,12 @@ export class Player {
           return;
         }
 
-        // Melee Attack
+        // Melee Attack (supports instant turn + run-and-slash momentum)
         if (this._attackBufferTimer > 0) {
           if (this._comboWindowTimer > 0) {
-            this._startGroundAttack(PLAYER_STATES.ATTACK_2, world);
+            this._startGroundAttack(PLAYER_STATES.ATTACK_2, world, moveX);
           } else {
-            this._startGroundAttack(PLAYER_STATES.ATTACK_1, world);
+            this._startGroundAttack(PLAYER_STATES.ATTACK_1, world, moveX);
           }
           return;
         }
@@ -1321,7 +1355,7 @@ export class Player {
           return;
         }
         if (this._attackBufferTimer > 0) {
-          this._startGroundAttack(PLAYER_STATES.ATTACK_1, world);
+          this._startGroundAttack(PLAYER_STATES.ATTACK_1, world, moveX);
           return;
         }
         if (input?.isDown('guard')) {
@@ -1438,6 +1472,7 @@ export class Player {
             world?.audio?.playSfx(SFX.SLASH_2);
             return;
           } else {
+            if (moveX !== 0) this.facing = moveX;
             this._setState(PLAYER_STATES.ATTACK_AIR);
             world?.audio?.playSfx(SFX.SLASH_1);
             world?.particles?.emitSlash(this.feetX + this.facing * 18, this.y + 12, this.facing, {
@@ -1564,15 +1599,47 @@ export class Player {
             ? 0.24
             : 0.34;
 
-        this.vx *= Math.max(0, 1 - dt * 11);
         if (!this._stairAttackReturn) {
+          // Responsive run-and-slash momentum / directional micro-stepping
+          if (moveX !== 0) {
+            const maxSpd = this.inWater ? WATER_RUN_SPEED : RUN_SPEED;
+            const speedScale =
+              this.state === PLAYER_STATES.ATTACK_1
+                ? 0.78
+                : this.state === PLAYER_STATES.ATTACK_2
+                ? 0.72
+                : 0.58;
+            const targetVx = moveX * maxSpd * speedScale;
+            const accel = (this.onGround ? GROUND_ACCEL : AIR_ACCEL) * 0.85;
+            if (this.vx < targetVx) {
+              this.vx = Math.min(targetVx, this.vx + accel * dt);
+            } else if (this.vx > targetVx) {
+              this.vx = Math.max(targetVx, this.vx - accel * dt);
+            }
+          } else {
+            this.vx *= Math.max(0, 1 - dt * 11);
+          }
           this._applyGravity(dt);
+        } else {
+          this.vx = 0;
         }
 
         // Buffer next hit in combo
         if (this.stateTimer > 0.06 && this._attackBufferTimer > 0) {
           this._comboQueued = true;
           this._attackBufferTimer = 0;
+        }
+
+        // Allow responsive jump-cancel out of late attack recovery
+        if (
+          !this._stairAttackReturn &&
+          this.stateTimer > dur * 0.55 &&
+          this._jumpBufferTimer > 0 &&
+          this._coyoteTimer > 0
+        ) {
+          if (moveX !== 0) this.facing = moveX;
+          this._startJump(world);
+          return;
         }
 
         // SotN backdash cancel out of attack recovery!
@@ -1593,15 +1660,13 @@ export class Player {
           return;
         }
 
-        // Chain combo!
+        // Chain combo! Allows turning cleanly between combo hits 1 -> 2 -> 3
         if (this._comboQueued && this.stateTimer >= dur * 0.68) {
           if (this.state === PLAYER_STATES.ATTACK_1) {
-            if (moveX !== 0) this.facing = moveX;
-            this._startGroundAttack(PLAYER_STATES.ATTACK_2, world);
+            this._startGroundAttack(PLAYER_STATES.ATTACK_2, world, moveX);
             return;
           } else if (this.state === PLAYER_STATES.ATTACK_2) {
-            if (moveX !== 0) this.facing = moveX;
-            this._startGroundAttack(PLAYER_STATES.ATTACK_3, world);
+            this._startGroundAttack(PLAYER_STATES.ATTACK_3, world, moveX);
             return;
           }
         }
@@ -1615,6 +1680,9 @@ export class Player {
           }
           if (this.state === PLAYER_STATES.ATTACK_1) {
             this._comboWindowTimer = 0.22;
+          }
+          if (moveX !== 0) {
+            this.facing = moveX;
           }
           if (!this.onGround) {
             this._setState(PLAYER_STATES.FALL);
@@ -1694,13 +1762,26 @@ export class Player {
           this._fireSubweapon(world);
         }
 
-        if (this.onGround) {
-          this.vx *= Math.max(0, 1 - dt * 12);
-        } else {
-          this._applyHorizontalControl(dt, moveX, true);
-        }
         if (!this._stairAttackReturn) {
+          if (this.onGround) {
+            if (moveX !== 0) {
+              const maxSpd = this.inWater ? WATER_RUN_SPEED : RUN_SPEED;
+              const targetVx = moveX * maxSpd * 0.62;
+              const accel = GROUND_ACCEL * 0.8;
+              if (this.vx < targetVx) {
+                this.vx = Math.min(targetVx, this.vx + accel * dt);
+              } else if (this.vx > targetVx) {
+                this.vx = Math.max(targetVx, this.vx - accel * dt);
+              }
+            } else {
+              this.vx *= Math.max(0, 1 - dt * 12);
+            }
+          } else {
+            this._applyHorizontalControl(dt, moveX, true);
+          }
           this._applyGravity(dt);
+        } else {
+          this.vx = 0;
         }
 
         if (this.stateTimer >= 0.22) {

@@ -4,6 +4,8 @@
 // ============================================================================
 
 import { drawZerda } from '../art/zerdaSprites.js';
+import { DISPLAY_SCALE } from '../constants.js';
+import { FONT_UI, drawCrispText } from '../ui/textUtils.js';
 
 const MAX_PARTICLES = 360;
 
@@ -364,22 +366,34 @@ export class ParticleSystem {
       }
       ctx.restore();
     }
+  }
 
-    // Floating Damage / Heal / XP Numbers
+  /**
+   * Draws floating damage / heal / status texts natively on the high-res
+   * display canvas so combat numbers & callouts are always ultra-legible.
+   */
+  drawTexts(ctx, camera, scale = DISPLAY_SCALE) {
+    if (!this.texts.length) return;
+    const cx = camera ? camera.renderX : 0;
+    const cy = camera ? camera.renderY : 0;
+
     for (let i = 0; i < this.texts.length; i++) {
       const t = this.texts[i];
-      const sx = Math.round(t.x - cx);
-      const sy = Math.round(t.y - cy);
+      const sx = Math.round((t.x - cx) * scale);
+      const sy = Math.round((t.y - cy) * scale);
       const alpha = Math.min(1, (t.life / t.maxLife) * 1.8);
+      const fontSize = Math.max(20, Math.round(24 * (t.scale || 1)));
+
       ctx.save();
-      ctx.globalAlpha = alpha;
-      ctx.font = `bold ${Math.round(8 * t.scale)}px "Courier New", monospace`;
-      ctx.textAlign = 'center';
-      ctx.fillStyle = '#06030c';
-      ctx.fillText(t.text, sx + 1, sy + 1);
-      ctx.fillText(t.text, sx - 1, sy);
-      ctx.fillStyle = t.color;
-      ctx.fillText(t.text, sx, sy);
+      ctx.globalAlpha = Math.max(0, alpha);
+      drawCrispText(ctx, t.text, sx, sy, {
+        font: `800 ${fontSize}px ${FONT_UI}`,
+        color: t.color,
+        align: 'center',
+        strokeColor: '#06030c',
+        strokeWidth: Math.max(4, Math.round(fontSize * 0.2)),
+        shadowOffsetY: 2,
+      });
       ctx.restore();
     }
   }

@@ -15,16 +15,17 @@
         <span class="title-text">ZERDA: NOCTURNE OF CHAOS</span>
       </div>
       <div class="chrome-controls">
-        <button id="btn-outfit" class="chrome-btn" title="Toggle Outfit (O)">OUTFIT: RONIN</button>
-        <button id="btn-crt" class="chrome-btn" title="Toggle CRT Scanlines">CRT: OFF</button>
-        <button id="btn-mute" class="chrome-btn" title="Mute / Unmute Audio">SFX: ON</button>
-        <button id="btn-fullscreen" class="chrome-btn" title="Fullscreen">FULL</button>
+        <button id="btn-settings" class="chrome-btn chrome-btn-gold" data-bind-ignore="true" title="Settings &amp; Controls">SETTINGS</button>
+        <button id="btn-outfit" class="chrome-btn" data-bind-ignore="true" title="Toggle Outfit">OUTFIT: RONIN</button>
+        <button id="btn-crt" class="chrome-btn" data-bind-ignore="true" title="Toggle CRT Scanlines">CRT: OFF</button>
+        <button id="btn-mute" class="chrome-btn" data-bind-ignore="true" title="Mute / Unmute Audio">SFX: ON</button>
+        <button id="btn-fullscreen" class="chrome-btn" data-bind-ignore="true" title="Fullscreen">FULL</button>
       </div>
     </header>
 
     <main id="viewport-frame">
       <div id="canvas-wrap">
-        <canvas id="game-canvas" width="480" height="270" aria-label="Zerda: Nocturne of Chaos Game Canvas"></canvas>
+        <canvas id="game-canvas" width="1440" height="810" aria-label="Zerda: Nocturne of Chaos Game Canvas"></canvas>
         <div id="crt-overlay" class="hidden" aria-hidden="true"></div>
       </div>
 
@@ -51,18 +52,63 @@
           </div>
         </div>
       </div>
+      <!-- Settings & Controls Modal -->
+      <div id="settings-modal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+        <div class="settings-dialog">
+          <div class="settings-header">
+            <div>
+              <h2 id="settings-title">&#10022; SETTINGS &amp; CONTROLS</h2>
+              <p class="settings-subtitle">Choose a preset or click any binding to assign a key or mouse button</p>
+            </div>
+            <button id="btn-settings-close" class="settings-close-btn" type="button" data-bind-ignore="true" title="Close Settings (Esc)">&times; CLOSE</button>
+          </div>
+
+          <div class="settings-body">
+            <section class="settings-section">
+              <div class="settings-section-head">
+                <span class="settings-label">CONTROL PRESETS</span>
+                <button id="btn-reset-controls" class="settings-action-btn" type="button" data-bind-ignore="true">RESET DEFAULTS</button>
+              </div>
+              <div id="settings-presets" class="preset-grid"></div>
+            </section>
+
+            <section class="settings-section">
+              <div class="settings-section-head">
+                <span class="settings-label">DISPLAY &amp; AUDIO</span>
+              </div>
+              <div class="quick-options-row">
+                <button id="opt-outfit" class="quick-opt-btn" type="button" data-bind-ignore="true">OUTFIT: RONIN</button>
+                <button id="opt-crt" class="quick-opt-btn" type="button" data-bind-ignore="true">CRT SCANLINES: OFF</button>
+                <button id="opt-mute" class="quick-opt-btn" type="button" data-bind-ignore="true">AUDIO SFX: ON</button>
+              </div>
+            </section>
+
+            <section class="settings-section">
+              <div class="settings-section-head">
+                <span class="settings-label">CUSTOM KEY &amp; MOUSE BINDINGS</span>
+                <span id="rebind-status" class="rebind-status">Click a slot to rebind</span>
+              </div>
+              <div id="settings-bindings-grid" class="bindings-grid"></div>
+            </section>
+          </div>
+
+          <div class="settings-footer">
+            <span class="settings-tip">Supports keyboard keys &amp; Left / Middle / Right mouse clicks &bull; Press <b>Esc</b> to cancel rebinding</span>
+            <button id="btn-settings-done" class="settings-done-btn" type="button" data-bind-ignore="true">DONE</button>
+          </div>
+        </div>
+      </div>
     </main>
 
     <footer id="controls-bar">
-      <span><b>MOVE:</b> Arrows / WASD</span>
+      <span><b>MOVE:</b> WASD / Arrows</span>
       <span><b>JUMP/GLIDE:</b> Space</span>
-      <span><b>SLASH:</b> Z / J</span>
-      <span><b>SUB:</b> X / K</span>
-      <span><b>WATER FORM:</b> C / L</span>
-      <span><b>CHAOS:</b> V / U</span>
-      <span><b>GUARD/PARRY:</b> G / E</span>
+      <span><b>SLASH:</b> L-Click / J</span>
+      <span><b>SUB:</b> R-Click / K</span>
+      <span><b>WATER FORM:</b> E / L</span>
+      <span><b>CHAOS:</b> R / U</span>
+      <span><b>GUARD/PARRY:</b> F / I</span>
       <span><b>BACKDASH:</b> Shift / Q</span>
-      <span><b>TAUNT:</b> T</span>
       <span><b>OUTFIT:</b> O</span>
       <span><b>PAUSE:</b> Esc / P</span>
     </footer>

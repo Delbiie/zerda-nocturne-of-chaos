@@ -1,0 +1,273 @@
+/* ==========================================================================
+   Zerda: Nocturne of Chaos — Gothic Pixel-Art Presentation
+   ========================================================================== */
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+:root {
+  --bg-void: #07040d;
+  --bg-panel: #11091c;
+  --border-gothic: #6f1d3a;
+  --border-gold: #c9973b;
+  --text-main: #f2eefc;
+  --text-muted: #a699be;
+  --accent-crimson: #e11d48;
+  --accent-cyan: #00e5ff;
+  --accent-violet: #9333ea;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 25%, #1c0c2b 0%, #0a0513 55%, #040208 100%);
+  color: var(--text-main);
+  font-family: "Courier New", Consolas, "Lucida Console", monospace;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+
+#game-shell {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  gap: 6px;
+}
+
+/* Top Gothic Chrome */
+#top-chrome {
+  width: 100%;
+  max-width: 1200px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 10px;
+  background: linear-gradient(180deg, rgba(24, 11, 36, 0.92), rgba(11, 6, 19, 0.92));
+  border: 1px solid var(--border-gothic);
+  box-shadow: 0 0 12px rgba(225, 29, 72, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  letter-spacing: 2px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #f8e9d6;
+  text-shadow: 0 0 8px rgba(225, 29, 72, 0.65);
+}
+
+.crest {
+  color: var(--accent-cyan);
+  text-shadow: 0 0 8px var(--accent-cyan);
+  font-size: 14px;
+}
+
+.chrome-controls {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.chrome-btn {
+  background: #1a0e29;
+  color: #e6dcf5;
+  border: 1px solid #59223c;
+  padding: 3px 8px;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  cursor: pointer;
+  border-radius: 2px;
+  transition: background 0.12s, border-color 0.12s, color 0.12s;
+}
+
+.chrome-btn:hover {
+  background: #2c1544;
+  border-color: var(--border-gold);
+  color: #ffffff;
+}
+
+.chrome-btn.active {
+  border-color: var(--accent-cyan);
+  color: var(--accent-cyan);
+  box-shadow: 0 0 6px rgba(0, 229, 255, 0.35);
+}
+
+/* Main Viewport Frame */
+#viewport-frame {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+#canvas-wrap {
+  position: relative;
+  width: min(100%, calc((100vh - 82px) * 16 / 9));
+  aspect-ratio: 16 / 9;
+  max-height: 100%;
+  background: #05030a;
+  border: 2px solid var(--border-gothic);
+  box-shadow:
+    0 0 0 1px #1e0a1a,
+    0 0 28px rgba(155, 20, 65, 0.35),
+    0 10px 30px rgba(0, 0, 0, 0.85);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#game-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  image-rendering: -moz-crisp-edges;
+  image-rendering: -webkit-crisp-edges;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  background: #080510;
+}
+
+/* Optional CRT Scanlines + Vignette */
+#crt-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgba(0, 0, 0, 0.24) 0px,
+      rgba(0, 0, 0, 0.24) 1px,
+      transparent 1px,
+      transparent 3px
+    ),
+    radial-gradient(ellipse at center, transparent 58%, rgba(0, 0, 0, 0.45) 100%);
+  z-index: 5;
+}
+
+#crt-overlay.hidden {
+  display: none;
+}
+
+/* Controls Footer */
+#controls-bar {
+  width: 100%;
+  max-width: 1200px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 14px;
+  padding: 4px 10px;
+  background: rgba(12, 6, 20, 0.88);
+  border: 1px solid #3c1830;
+  border-radius: 3px;
+  font-size: 11px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+#controls-bar b {
+  color: #f3d288;
+  font-weight: 700;
+}
+
+/* Mobile Touch Controls */
+#touch-controls {
+  display: none;
+  position: absolute;
+  inset: auto 0 6px 0;
+  padding: 0 12px;
+  justify-content: space-between;
+  align-items: flex-end;
+  pointer-events: none;
+  z-index: 20;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  #touch-controls {
+    display: flex;
+  }
+  #controls-bar {
+    display: none;
+  }
+}
+
+.touch-dpad {
+  pointer-events: auto;
+  display: grid;
+  grid-template-columns: repeat(3, 44px);
+  grid-template-rows: repeat(3, 44px);
+  gap: 3px;
+}
+
+.dpad-up    { grid-column: 2; grid-row: 1; }
+.dpad-left  { grid-column: 1; grid-row: 2; }
+.dpad-right { grid-column: 3; grid-row: 2; }
+.dpad-down  { grid-column: 2; grid-row: 3; }
+
+.touch-actions {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-end;
+}
+
+.touch-row {
+  display: flex;
+  gap: 6px;
+}
+
+.tbtn {
+  min-width: 46px;
+  height: 44px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(225, 29, 72, 0.65);
+  background: rgba(18, 9, 32, 0.72);
+  color: #f8f4ff;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  touch-action: none;
+}
+
+.tbtn.pressed {
+  background: rgba(225, 29, 72, 0.75);
+  border-color: var(--accent-cyan);
+  transform: scale(0.95);
+}
+
+.act-atk { border-color: #fb7185; }
+.act-jmp { border-color: #fbbf24; }
+.act-water { border-color: #00e5ff; color: #7ff4ff; }
+.act-chaos { border-color: #a855f7; color: #e9b8ff; }
+
+@media (max-width: 700px) {
+  .brand .title-text {
+    font-size: 11px;
+    letter-spacing: 1px;
+  }
+  #game-shell {
+    padding: 3px;
+    gap: 3px;
+  }
+}
